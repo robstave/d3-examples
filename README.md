@@ -10,6 +10,10 @@ A junk drawer of interesting D3 experiments I can whip up, especially when my we
 
 A bargraph with a break to show that the value is much larger than the visible scale.
 
+## SuperLotto Plus Orbit
+
+[Open the live 3D visualization](https://robstave.github.io/d3-examples/calotto1/)
+
 ## In progress
 
 [JSFiddle experiment](https://jsfiddle.net/s37ehrjz/)

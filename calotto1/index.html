@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SuperLotto Orbit</title>
+<meta name="claude:search" content="An interactive 3D solar-system style visualizer for California SuperLotto Plus numbers. Five numbers sit as glowing planets on decade rings (1–9, 10–19, 20–29, 30–39, 40–47), each joined to the sun by a vector arrow, with a larger gold Mega number on an outer ring. Click New draw for a random set. Drag to rotate, scroll or pinch to zoom, right-drag to pan. Dark space look. Also called a lottery number orbit or lotto planetarium.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap">
+<style>
+:root{--bg:#05060f;--ink:#e9ecff;--mute:#8d95bd;--panel:rgba(12,15,36,.74);--edge:rgba(160,172,255,.22);--gold:#fbbf24;
+  color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+canvas{position:fixed;inset:0;display:block;touch-action:none;outline:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 0;pointer-events:none}
+h1{margin:0;font:700 clamp(22px,4.2vw,34px)/1.1 Fraunces,Georgia,serif;letter-spacing:.01em}
+.top p{margin:6px 0 0;max-width:46ch;color:var(--mute)}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:0 12px calc(14px + env(safe-area-inset-bottom,0px));
+  display:flex;justify-content:center;pointer-events:none}
+.panel{pointer-events:auto;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--edge);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:100%}
+#chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.chip{--c:#fff;min-width:38px;height:38px;padding:0 6px;border-radius:19px;display:grid;place-items:center;
+  font:700 18px/1 Fraunces,Georgia,serif;color:#05060f;background:var(--c);box-shadow:0 0 14px color-mix(in srgb,var(--c) 55%,transparent)}
+.chip.mega{margin-left:6px;min-width:46px;height:46px;border-radius:23px;font-size:21px;outline:2px solid var(--gold);outline-offset:3px}
+#legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;color:var(--mute);font-size:12.5px}
+#legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--c)}
+button{font:600 15px/1 system-ui,sans-serif;color:#1a1300;background:var(--gold);border:0;border-radius:12px;padding:12px 22px;cursor:pointer}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.55;cursor:default}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media (max-width:520px){.top p{display:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>SuperLotto Plus orbit</h1>
+  <p>Five numbers from 1–47 circle the sun, one ring per decade. The gold planet is the Mega number, 1–27. Drag to rotate, scroll or pinch to zoom, right-drag or use two fingers to pan.</p>
+</div>
+<div class="bottom"><div class="panel">
+  <div id="chips"></div>
+  <div id="legend"></div>
+  <button id="again">New draw</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.145.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.145.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const DECADES=[
+  {lo:1,hi:9,c:'#38bdf8'},{lo:10,hi:19,c:'#34d399'},{lo:20,hi:29,c:'#a78bfa'},
+  {lo:30,hi:39,c:'#fb7185'},{lo:40,hi:47,c:'#e2e8f0'}];
+const MEGA={lo:1,hi:27,c:'#fbbf24',mega:true};
+const RINGS=[...DECADES,MEGA];
+const SUN=3,R0=9,GAP=5.5,radius=i=>R0+i*GAP;
+const pos=(i,v)=>{const d=RINGS[i],a=(v-d.lo)/(d.hi-d.lo+1)*Math.PI*2,r=radius(i);
+  return new THREE.Vector3(Math.cos(a)*r,0,-Math.sin(a)*r)};
+
+// legend
+d3.select('#legend').selectAll('span').data(RINGS).join('span')
+  .html(d=>`<i style="--c:${d.c}"></i>${d.mega?'Mega 1–27':d.lo+'–'+d.hi}`);
+
+// scene
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(50,1,.1,2000);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.setClearColor(0x05060f);
+document.body.prepend(renderer.domElement);
+const controls=new THREE.OrbitControls(cam,renderer.domElement);
+controls.enableDamping=true;controls.screenSpacePanning=true;
+controls.minDistance=10;controls.maxDistance=260;
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+cam.position.set(0,48,80).multiplyScalar(cam.aspect<1?1.6:1);
+
+scene.add(new THREE.AmbientLight(0x8a93c8,.7));
+scene.add(new THREE.PointLight(0xfff0c8,1.8));
+
+const makeTex=(fn,s=128)=>{const c=document.createElement('canvas');c.width=c.height=s;fn(c.getContext('2d'),s);return new THREE.CanvasTexture(c)};
+const glowTex=makeTex((g,s)=>{const r=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=r;g.fillRect(0,0,s,s)});
+const labelTex=n=>makeTex((g,s)=>{g.font='700 80px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.lineWidth=12;g.strokeStyle='rgba(5,6,15,.9)';g.strokeText(n,s/2,s/2+4);g.fillStyle='#fff';g.fillText(n,s/2,s/2+4)});
+const glow=(color,size,op)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,
+  blending:THREE.AdditiveBlending,transparent:true,opacity:op,depthWrite:false}));s.scale.set(size,size,1);return s};
+
+// stars
+{const n=1600,p=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const u=Math.random()*2-1,t=Math.random()*6.283,r=Math.sqrt(1-u*u),d=500+Math.random()*400;
+    p.set([r*Math.cos(t)*d,u*d,r*Math.sin(t)*d],i*3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x9aa4d8,size:1.3,sizeAttenuation:false,transparent:true,opacity:.8})))}
+
+// sun
+const sun=new THREE.Group();
+sun.add(new THREE.Mesh(new THREE.SphereGeometry(SUN,48,32),new THREE.MeshBasicMaterial({color:0xffd37a})));
+const sunGlow=glow(0xffa23a,24,.9);sun.add(sunGlow);sun.add(glow(0xffffff,11,.6));
+scene.add(sun);
+
+// decade rings
+const rings=RINGS.map((d,i)=>{
+  const g=new THREE.Group(),r=radius(i),col=new THREE.Color(d.c),pts=[];
+  for(let k=0;k<=180;k++){const a=k/180*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r))}
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.35})));
+  const marks=[];for(let v=d.lo;v<=d.hi;v++)marks.push(pos(i,v));
+  g.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(marks),
+    new THREE.PointsMaterial({color:col,size:2.5,sizeAttenuation:false,transparent:true,opacity:.55})));
+  const items=new THREE.Group();g.add(items);scene.add(g);
+  return {g,items,d,i,r,w:.2*Math.pow(R0/r,1.2),spin:Math.random()*6.283,s:0};
+});
+
+function clear(grp){
+  grp.traverse(o=>{o.geometry&&o.geometry.dispose();
+    if(o.material){o.material.map&&o.material.map!==glowTex&&o.material.map.dispose();o.material.dispose()}});
+  while(grp.children.length)grp.remove(grp.children[0]);
+}
+
+function addPick(ring,v){
+  const mega=!!ring.d.mega,col=new THREE.Color(ring.d.c),rad=mega?1.5:1,p=pos(ring.i,v),g=ring.items;
+  const m=new THREE.Mesh(new THREE.SphereGeometry(rad,32,24),
+    new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:mega?.75:.45,roughness:.45,metalness:.1}));
+  m.position.copy(p);g.add(m);
+  const gl=glow(col,rad*5.5,.7);gl.position.copy(p);g.add(gl);
+  const lb=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex(v),depthTest:false,transparent:true}));
+  const ls=mega?3.6:2.8;lb.scale.set(ls,ls,1);lb.position.copy(p).add(new THREE.Vector3(0,rad+1.7,0));lb.renderOrder=5;g.add(lb);
+  const dir=p.clone().normalize(),start=SUN+.4,len=p.length()-rad-start-.2;
+  const arrow=new THREE.ArrowHelper(dir,dir.clone().multiplyScalar(start),len,col,1.7,.9);
+  [arrow.line.material,arrow.cone.material].forEach(x=>{x.transparent=true;x.opacity=.75});g.add(arrow);
+  if(mega){const halo=new THREE.Mesh(new THREE.RingGeometry(2.1,2.8,56),
+    new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,transparent:true,opacity:.6}));
+    halo.position.copy(p);halo.rotation.x=1.15;g.add(halo)}
+}
+
+function draw(){
+  const nums=d3.shuffle(d3.range(1,48)).slice(0,5).sort(d3.ascending);
+  const mega=1+Math.floor(Math.random()*27);
+  rings.forEach(r=>clear(r.items));
+  const shown=nums.map(v=>{const i=DECADES.findIndex(d=>v>=d.lo&&v<=d.hi);addPick(rings[i],v);return{v,c:DECADES[i].c}});
+  addPick(rings[5],mega);shown.push({v:mega,c:MEGA.c,mega:true});
+  d3.select('#chips').selectAll('span').data(shown).join('span')
+    .attr('class',d=>d.mega?'chip mega':'chip').style('--c',d=>d.c).text(d=>d.v);
+}
+
+// open and re-draw animation: in = rings expand outward, out = collapse into the sun
+let phase='in',t0=performance.now()/1000;
+const btn=document.getElementById('again');
+btn.onclick=()=>{if(phase==='out')return;phase='out';t0=performance.now()/1000;btn.disabled=true};
+draw();
+
+function frame(now){
+  const t=now/1000;
+  const pOut=Math.min(1,(t-t0)/.55);
+  rings.forEach((r,i)=>{
+    let s=1,boost=0;
+    if(phase==='in'){const p=Math.min(1,Math.max(0,(t-t0-i*.3)/1.9));s=d3.easeBackOut(p);boost=(1-d3.easeCubicOut(p))*4.5}
+    else if(phase==='out'){s=r.s*(1-d3.easeCubicIn(pOut))}
+    r.s=s;r.g.scale.setScalar(Math.max(s,.001));r.g.rotation.y=r.spin+t*r.w+boost;
+  });
+  if(phase==='in')sun.scale.setScalar(Math.max(d3.easeBackOut(Math.min(1,(t-t0)/1)),.001));
+  if(phase==='out'&&pOut>=1){draw();phase='in';t0=t;btn.disabled=false}
+  sunGlow.scale.setScalar(24+Math.sin(t*2)*1.2);
+  controls.update();renderer.render(scene,cam);requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
