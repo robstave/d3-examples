@@ -1,18 +1,15 @@
-# d3-examples
+# D3 notes and tricks
 
+A junk drawer of interesting D3 experiments I can whip up, especially when my weekly AI token allotment is almost used up.
 
-Some custom D3 examples.   The repo is pages enabled, so the javascript is there too.
+## Break in bargraph
 
-## Break in Bargraph
+![Bargraph with a break](https://github.com/robstave/d3-examples/blob/main/pill/pill.png)
 
+[View the bargraph with a break](https://github.com/robstave/d3-examples/tree/main/pill)
 
-![pill](https://github.com/robstave/d3-examples/blob/main/pill/pill.png)
+A bargraph with a break to show that the value is much larger than the visible scale.
 
-[Bargraph with break](https://github.com/robstave/d3-examples/pill)
+## In progress
 
-Bargraph with a break to indicate its actually kinda big.
-
-
-## in progress
-
-https://jsfiddle.net/s37ehrjz/
+[JSFiddle experiment](https://jsfiddle.net/s37ehrjz/)
